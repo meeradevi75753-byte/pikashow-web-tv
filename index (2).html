@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080b12">
+<title>PikaShow Web TV</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b12;color:#fff;font-family:Arial,sans-serif}
+header{height:72px;padding:0 4%;display:flex;align-items:center;gap:28px;background:#080b12;position:sticky;top:0;z-index:2}
+.logo{font-size:25px;font-weight:900;color:#f5b51b;white-space:nowrap}
+nav{display:flex;gap:12px;flex:1}
+button{font:inherit;cursor:pointer}
+.nav{background:transparent;border:0;color:#ddd;padding:12px;font-size:16px;border-radius:7px}
+.nav.active,.nav:focus{color:#f5b51b;outline:2px solid #f5b51b}
+#search{width:220px;max-width:30%;padding:12px;border-radius:22px;border:1px solid #465064;background:#182131;color:white;font-size:15px}
+.hero{padding:48px 5%;min-height:280px;background:linear-gradient(90deg,#101827,#101827cc),radial-gradient(ellipse at right,#4b3150,#101827 60%)}
+.hero h1{font-size:clamp(32px,5vw,56px);margin:8px 0}.hero p{max-width:600px;color:#cbd2df;line-height:1.5}
+.gold{color:#f5b51b;font-weight:bold;letter-spacing:2px}
+.action{padding:13px 20px;border:0;border-radius:7px;background:#f5b51b;color:#111;font-weight:bold;margin:10px 8px 0 0}
+.action.alt{background:#273348;color:#fff}
+main{padding:22px 4% 45px}.heading{display:flex;justify-content:space-between;align-items:center;gap:15px}
+h2{font-size:22px}.hint{color:#9ba7b8;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:15px}
+.card{background:#151e2c;border:2px solid transparent;border-radius:9px;overflow:hidden;text-align:left;color:#fff;padding:0;min-width:0}
+.card:focus,.card.selected{outline:0;border-color:#f5b51b;box-shadow:0 0 0 2px #f5b51b55}
+.art{height:190px;background:linear-gradient(145deg,#263b57,#171d2a);display:flex;align-items:center;justify-content:center;color:#f5b51b;font-size:42px;font-weight:bold}
+.info{padding:10px}.info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.info small{display:block;color:#9ba7b8;margin-top:5px}
+#empty{color:#aab4c4;padding:22px 0}
+footer{padding:22px 4%;color:#8490a2;border-top:1px solid #263044;font-size:13px}
+#modal{display:none;position:fixed;inset:0;background:#000e;z-index:5;align-items:center;justify-content:center;padding:3%}
+#modal.open{display:flex}.player{width:min(1000px,100%);background:#121b29;padding:16px;border-radius:10px}
+.playerhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.playerhead button{background:#344258;color:white;border:0;padding:10px;border-radius:5px}
+video{width:100%;max-height:70vh;background:#000}
+.note{color:#aab4c4;font-size:13px;line-height:1.5}
+@media(max-width:950px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){header{height:auto;flex-wrap:wrap;padding:14px}nav{order:3;overflow:auto;width:100%}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.art{height:160px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">PIKASHOW <span style="color:white;font-size:11px">WEB TV</span></div>
+ <nav>
+  <button class="nav active" data-cat="All">Home</button>
+  <button class="nav" data-cat="Movies">Movies</button>
+  <button class="nav" data-cat="Series">Series</button>
+  <button class="nav" data-cat="Kids">Kids</button>
+ </nav>
+ <input id="search" type="search" placeholder="Search titles">
+</header>
+<section class="hero">
+ <div class="gold">MADE FOR YOUR BIG SCREEN</div>
+ <h1>Entertainment,<br>made for TV.</h1>
+ <p>Browse your video library using your TV remote. Select a title to open its player. Add your own authorized video links to this page.</p>
+ <button class="action" id="browse">Browse titles</button>
+ <button class="action alt" id="help">Remote help</button>
+</section>
+<main id="catalogue">
+ <div class="heading"><h2 id="heading">Popular on Web TV</h2><span class="hint">Arrow keys to move · OK to select · Back to close</span></div>
+ <div class="grid" id="grid"></div>
+ <div id="empty" hidden>No titles found.</div>
+ <p class="note">This is a starter demo. Add video sources you own or are authorized to stream in the TITLES list inside this file.</p>
+</main>
+<div id="modal" role="dialog" aria-modal="true">
+ <div class="player">
+  <div class="playerhead"><b id="now">Now playing</b><button id="close">Close / Back</button></div>
+  <video id="video" controls playsinline></video>
+  <p class="note">Video playback depends on the format supported by your LG TV browser.</p>
+ </div>
+</div>
+<footer>PikaShow Web TV demo interface · Independent project</footer>
+<script>
+(function(){
+"use strict";
+const TITLES=[
+ {name:"Big Buck Bunny",cat:"Movies",year:"2008 · Animation",mark:"B",url:"https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"},
+ {name:"Sintel",cat:"Movies",year:"2010 · Fantasy",mark:"S",url:"https://storage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"},
+ {name:"Tears of Steel",cat:"Movies",year:"2012 · Sci-Fi",mark:"T",url:"https://storage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"},
+ {name:"For Bigger Escape",cat:"Series",year:"Demo · Adventure",mark:"E",url:"https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"},
+ {name:"For Bigger Fun",cat:"Kids",year:"Demo · Family",mark:"F",url:"https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"},
+ {name:"Elephant Dream",cat:"Movies",year:"2006 · Animation",mark:"D",url:"https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"}
+];
+const grid=document.getElementById("grid"),search=document.getElementById("search"),empty=document.getElementById("empty");
+const modal=document.getElementById("modal"),video=document.getElementById("video");
+let cat="All",current=0;
+function render(){
+ const q=search.value.toLowerCase().trim();
+ const list=TITLES.filter(x=>(cat==="All"||x.cat===cat)&&x.name.toLowerCase().indexOf(q)>=0);
+ grid.innerHTML="";
+ list.forEach((item,i)=>{
+  const b=document.createElement("button");b.className="card";b.type="button";
+  const art=document.createElement("div");art.className="art";art.textContent=item.mark;
+  const info=document.createElement("div");info.className="info";
+  const title=document.createElement("b");title.textContent=item.name;
+  const sub=document.createElement("small");sub.textContent=item.year;
+  info.appendChild(title);info.appendChild(sub);b.appendChild(art);b.appendChild(info);
+  b.addEventListener("focus",()=>{current=i;});
+  b.addEventListener("click",()=>play(item));
+  grid.appendChild(b);
+ });
+ empty.hidden=list.length>0;
+ current=Math.max(0,Math.min(current,list.length-1));
+ const cards=grid.querySelectorAll(".card");if(cards[current])cards[current].classList.add("selected");
+}
+function play(item){
+ document.getElementById("now").textContent=item.name;
+ video.src=item.url;modal.classList.add("open");
+ document.getElementById("close").focus();
+}
+function close(){
+ video.pause();video.removeAttribute("src");video.load();modal.classList.remove("open");
+ const cards=grid.querySelectorAll(".card");if(cards[current])cards[current].focus();
+}
+document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll(".nav").forEach(n=>n.classList.remove("active"));
+ b.classList.add("active");cat=b.getAttribute("data-cat");current=0;
+ document.getElementById("heading").textContent=cat==="All"?"Popular on Web TV":cat;render();
+}));
+search.addEventListener("input",()=>{current=0;render();});
+document.getElementById("close").addEventListener("click",close);
+document.getElementById("browse").addEventListener("click",()=>document.getElementById("catalogue").scrollIntoView());
+document.getElementById("help").addEventListener("click",()=>alert("Use the TV remote arrows to move, OK/Enter to select, and Back/Escape to close the player."));
+document.addEventListener("keydown",e=>{
+ if(modal.classList.contains("open")){
+  if(e.key==="Escape"||e.key==="Backspace"||e.key==="BrowserBack"){e.preventDefault();close();}
+  return;
+ }
+ const cards=Array.from(grid.querySelectorAll(".card")),active=document.activeElement;
+ if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].indexOf(e.key)>=0){
+  if(active.classList.contains("card")){
+   e.preventDefault();let idx=cards.indexOf(active),cols=window.innerWidth<600?2:(window.innerWidth<950?4:6);
+   if(e.key==="ArrowRight")idx=Math.min(cards.length-1,idx+1);
+   if(e.key==="ArrowLeft")idx=Math.max(0,idx-1);
+   if(e.key==="ArrowDown")idx=Math.min(cards.length-1,idx+cols);
+   if(e.key==="ArrowUp")idx=Math.max(0,idx-cols);
+   if(cards[idx])cards[idx].focus();
+  }else if(e.key==="ArrowDown"&&cards.length){e.preventDefault();cards[0].focus();}
+ }
+ if((e.key==="Enter"||e.key===" ")&&active.classList.contains("card")){e.preventDefault();active.click();}
+});
+render();
+})();
+</script>
+</body>
+</html>
